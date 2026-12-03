@@ -1,4 +1,4 @@
-# ScenarioMIP7 v0.1 pipeline source snapshot
+# ScenarioMIP7 v0.1 GLOBIOM/G4M scenario runs: source and reproduction README
 
 Prepared on 2026-12-03 from the user-identified local release workflow.
 This branch records the selected code, settings and input snapshots. It is not
@@ -23,11 +23,14 @@ a new model run or evidence of numerical reproduction of the historical release.
 ## Branch and submodule policy
 
 The pipeline release branch starts from `Branch_Yazhen` commit `b341ab8`.
+The annotated pipeline tag `ScenarioMIP7-v0.1` identifies the release snapshot,
+including the exact submodule commits. Prefer this fixed tag over the moving
+`Branch_ScenarioMIP7` branch when retrieving the v0.1 release.
 Use the exact gitlinks in this branch, not the latest remote submodule tips.
 The usual clone/submodule commands (when repository access is available) are:
 
 ```sh
-git clone --branch Branch_ScenarioMIP7 --recurse-submodules https://github.com/iiasa/GLOBIOM-G4M-link.git
+git clone --branch ScenarioMIP7-v0.1 --recurse-submodules https://github.com/iiasa/GLOBIOM-G4M-link.git
 # In an existing, clean release checkout:
 git submodule update --init --recursive
 ```

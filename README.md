@@ -1,5 +1,9 @@
 # GLOBIOM-G4M-link
 
+For the ScenarioMIP7 v0.1 GLOBIOM/G4M scenario-run source snapshot, see the
+[release README](docs/README_ScenarioMIP7_v0.1_GLOBIOM_G4M.md).
+The fixed release tag is `ScenarioMIP7-v0.1`.
+
 Automatize the [link between GLOBIOM and G4M](https://iiasa.github.io/GLOBIOM/documentation.html#link-to-g4m). The stages of the link are documented and coded in the R notebook `GLOBIOM-G4M-link.Rmd`. To preview the notebook and its possible output, visit [this page](https://iiasa.github.io/GLOBIOM-G4M-link/GLOBIOM-G4M-link.nb.html) or load `GLOBIOM-G4M-link.nb.html` into a web browser.
 
 - [Getting set](#getting-set)
