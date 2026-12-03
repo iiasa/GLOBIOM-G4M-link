@@ -7,8 +7,32 @@
 #' and G4M.
 #'
 #' @param cluster_nr_globiom Cluster sequence number of prior GLOBIOM HTCondor submission
-run_initial_postproc <- function(cluster_nr_globiom, mergeGDX=TRUE)
+#' @param grastech_gdx Optional matching run a6 GDX containing GRASTECH_DATA.
+#' @param adjust_using_ScenarioMIP Optional explicit benchmark mode: yes, region, no.
+run_initial_postproc <- function(cluster_nr_globiom, mergeGDX=TRUE, grastech_gdx=NULL,
+                                adjust_using_ScenarioMIP=NULL)
 {
+  # Resolve before changing the working directory or starting GDX processing.
+  grastech_arg <- ""
+  if (!is.null(grastech_gdx)) {
+    grastech_gdx <- normalizePath(grastech_gdx, winslash="/", mustWork=TRUE)
+    grastech_arg <- paste0('--grastech_gdx=', shQuote(grastech_gdx))
+  }
+  # Agreed POLES reporting default: no IAMC post-processing calibration.
+  if (identical(REGIONAL_AG, "poles") && is.null(adjust_using_ScenarioMIP)) {
+    adjust_using_ScenarioMIP <- "no"
+  }
+  benchmark_arg <- ""
+  if (!is.null(adjust_using_ScenarioMIP)) {
+    adjust_using_ScenarioMIP <- match.arg(adjust_using_ScenarioMIP, c("yes", "region", "no"))
+    benchmark_arg <- paste0('--adjust_using_ScenarioMIP=', adjust_using_ScenarioMIP)
+  }
+  if (identical(REGIONAL_AG, "poles")) {
+    if (REGION_RESOLUTION != 59) stop('POLES reporting requires REGION_RESOLUTION=59.')
+    if (is.null(adjust_using_ScenarioMIP) || adjust_using_ScenarioMIP == "yes") {
+      stop('POLES has no aggregate benchmark. Explicitly choose adjust_using_ScenarioMIP="region" (REGION only) or "no".')
+    }
+  }
   save_environment("1")
 
   # Merge output GDX files to "output_{PROJECT}_{cluster_nr_globiom}_merged.gdx"
@@ -53,6 +77,8 @@ run_initial_postproc <- function(cluster_nr_globiom, mergeGDX=TRUE)
                           '--g4mfile "{G4M_FEEDBACK_FILE}"',
                           '--regionagg "{REGIONAL_AG}"',
                           '--region "REGION{REGION_RESOLUTION}"',
+                          '{grastech_arg}',
+                          '{benchmark_arg}',
                           '--output_landcover "{output_landcover}"',
                           '--output_globiom4g4mm "{output_globiom4g4mm}"',
                           .sep = ' '))
@@ -74,7 +100,15 @@ run_initial_postproc <- function(cluster_nr_globiom, mergeGDX=TRUE)
 #' reports for IAMC.
 #'
 #' @param cluster_nr_globiom Cluster sequence number of prior GLOBIOM HTCondor submission
-run_final_postproc <- function(cluster_nr_globiom, mergeGDX=TRUE) {
+run_final_postproc <- function(cluster_nr_globiom, mergeGDX=TRUE, grastech_gdx=NULL) {
+  # Use matching run coefficients and preserve unadjusted POLES reporting values.
+  grastech_arg <- ""
+  if (!is.null(grastech_gdx)) {
+    grastech_gdx <- normalizePath(grastech_gdx, winslash="/", mustWork=TRUE)
+    grastech_arg <- paste0('--grastech_gdx=', shQuote(grastech_gdx))
+  }
+  benchmark_arg <- if (identical(REGIONAL_AG, "poles")) "--adjust_using_ScenarioMIP=no" else ""
+
 
   # Create output file directory
   out_dir <- path(CD,"output",str_glue("{PROJECT}_{DATE_LABEL}"))
@@ -222,6 +256,8 @@ run_final_postproc <- function(cluster_nr_globiom, mergeGDX=TRUE) {
                           '--g4mfile "{G4M_FEEDBACK_FILE}"',
                           '--regionagg "{REGIONAL_AG}"',
                           '--region "REGION{REGION_RESOLUTION}"',
+                          '{grastech_arg}',
+                          '{benchmark_arg}',
                           .sep = ' '))
     if (rc != 0) {
       stop(str_glue("GAMS failed with return code {rc}! See https://www.gams.com/latest/docs/UG_GAMSReturnCodes.html#INDEX_return_21_codes_2d__21_error_21_codes"))

@@ -2,6 +2,8 @@
 .Rhistory
 .RData
 .Ruserdata
+/GLOBIOM/
+/GLOBIOM_Trun*/
 /GLOBIOM*/
 /G4M/
 /G4M/Condor/
@@ -16,3 +18,8 @@
 /Proj_G4M/
 /Write_netcdf/
 */Condor/
+
+*.html
+*REG59*.Rmd
+MOEJ*.Rmd
+*.png

@@ -7,7 +7,7 @@
 #' parallel execution on an HTCondor cluster.
 #'
 #' @return cluster_nr Cluster sequence number of HTCondor submission
-run_globiom_scenarios <- function() {
+run_globiom_scenarios <- function(check_only=FALSE) {
 
   # Get cluster number
   cluster_number_log <- path(TEMP_DIR, "cluster_number.log")
@@ -17,7 +17,9 @@ run_globiom_scenarios <- function() {
     'LABEL = "{PROJECT}"',
     'JOBS = c({str_c(SCENARIOS, collapse=",")})',
     'REQUIREMENTS = c("GLOBIOM")',
-    'REQUEST_MEMORY = 27000',
+    # 'REQUEST_MEMORY = 20000',
+    'REQUEST_MEMORY = 26000',
+    # 'REQUEST_DISK = 2200000',
     'REQUEST_DISK = 1800000',
     'REQUEST_CPUS = 1',
     # 'HOST_REGEXP = "^limpopo[567]"',
@@ -48,16 +50,43 @@ run_globiom_scenarios <- function() {
   write_lines(lapply(config_template, .envir=current_env, str_glue), config_path)
   rm(config_template, current_env)
 
+  # Optional reviewed model bundle; retain native pipeline output names and locations.
+  runner <- path(CD, "Condor_run_R", "Condor_run.R")
+  if (exists("GLOBIOM_CONDOR_CONFIG", inherits=TRUE)) {
+    config_source <- normalizePath(GLOBIOM_CONDOR_CONFIG, winslash="/", mustWork=TRUE)
+    runner <- normalizePath(GLOBIOM_CONDOR_RUNNER, winslash="/", mustWork=TRUE)
+    r_literal <- function(x) paste(capture.output(dput(x)), collapse=" ")
+    write_lines(c(
+      paste0("source(", r_literal(config_source), ", local=TRUE)"),
+      paste0("LABEL = ", r_literal(paste(PROJECT, DATE_LABEL, sep="_"))),
+      paste0("JOBS = ", r_literal(SCENARIOS)),
+      paste0("GAMS_ARGUMENTS = ", r_literal(as.character(GLOBIOM_GAMS_ARGS))),
+      paste0("GAMS_VERSION = ", r_literal(GAMS_VERSION)),
+      paste0("GAMS_FILE_PATH = ", r_literal(GLOBIOM_SCEN_FILE)),
+      paste0("RESTART_FILE_PATH = ", r_literal(paste0("t/", GLOBIOM_RESTART_FILE))),
+      "WAIT_FOR_RUN_COMPLETION = TRUE",
+      "OUTPUT_DIR_SUBMIT = 'Model/gdx'",
+      "GDX_OUTPUT_DIR_SUBMIT = 'Model/gdx'",
+      paste0("CLUSTER_NUMBER_LOG = ", r_literal(as.character(cluster_number_log))),
+      paste0("RUN_AS_OWNER = ", r_literal(RUN_AS_OWNER)),
+      paste0("SEED_JOB_TIMEOUT = ", r_literal(SEED_JOB_TIMEOUT))
+    ), config_path, append=TRUE)
+  } else if (check_only) {
+    stop("check_only requires a configured runner supporting --check-only.")
+  }
+
   # Submit GLOBIOM scenarios and wait for run completion
   prior_wd <- getwd()
   rc <- tryCatch ({
     setwd(WD_GLOBIOM)
-    system(str_glue('Rscript --vanilla "{CD}/Condor_run_R/Condor_run.R" "{config_path}"'))
+    system(str_glue('Rscript --vanilla "{runner}" {if (check_only) "--check-only" else ""} "{config_path}"'))
   },
   finally = {
     setwd(prior_wd)
   })
   if (rc != 0) stop("Condor run failed!")
+
+  if (check_only) return(invisible(config_path))
 
   # Return the cluster number
   readr::parse_number(read_file(cluster_number_log))
@@ -107,7 +136,7 @@ run_initial_downscaling <- function() {
       'REQUEST_MEMORY = 2500',
       'REQUEST_DISK = 1400000',
       'REQUEST_CPUS = 1',
-      'HOST_REGEXP = "^limpopo[67]"',
+      'HOST_REGEXP = "^limpopo[67]"', # suggested hosts from the cluster for running G4M tasks
       'BUNDLE_EXCLUDE_FILES = "**/gdx/*.*"',
       'GAMS_FILE_PATH = "{DOWNSCALING_SCRIPT}"',
       'GAMS_VERSION = "{GAMS_VERSION}"',
@@ -170,7 +199,7 @@ run_initial_downscaling <- function() {
         'LABEL = "{PROJECT}"',
         'JOBS = c({scen_string})',
         'REQUIREMENTS = c("GAMS"),',
-        'HOST_REGEXP = "^limpopo[67]"', 
+        'HOST_REGEXP = "^limpopo[67]"', # suggested hosts from the cluster for running G4M tasks
         'REQUEST_MEMORY = 2500',
         'REQUEST_DISK = 1400000',
         'REQUEST_CPUS = 1',
@@ -246,8 +275,10 @@ run_initial_downscaling <- function() {
       'HOST_REGEXP = "^limpopo[67]"',
       # 'HOST_REGEXP = "^limpopo[7]"',
       'REQUIREMENTS = c("R")',
-      'REQUEST_MEMORY = 7500',
-      'REQUEST_DISK = 1500000',
+      # 'REQUEST_MEMORY = 7500',
+      'REQUEST_MEMORY = 5000',
+      # 'REQUEST_DISK = 1500000',
+      'REQUEST_DISK = 1000000',
       'REQUEST_CPUS = 1',
       'JOB_RELEASES = 1',
       'JOB_RELEASE_DELAY = 120',
@@ -301,6 +332,9 @@ run_initial_downscaling <- function() {
 
       # Check that downscalr package is available and install
       if (!dir_exists(renv::paths$library())) {
+        if (exists("GLOBIOM_CONDOR_CONFIG", inherits=TRUE))
+          stop("Local DownScale renv library is missing; automatic downloads are disabled for this pipeline.")
+
         renv::init()
         renv::install("tkrisztin/downscalr")
       }
@@ -402,8 +436,10 @@ run_g4m <- function(baseline = NULL) {
     'JOBS = c({str_c(scen_4_g4m, collapse=",")})',
     'REQUIREMENTS = c("R")',
     # 'REQUEST_MEMORY = 3000',
-    'REQUEST_MEMORY = 3900',
-    'REQUEST_DISK = 1400000',
+    # 'REQUEST_MEMORY = 3900',
+    'REQUEST_MEMORY = 2000',
+    # 'REQUEST_DISK = 1400000',
+    'REQUEST_DISK = 1100000',
     'REQUEST_CPUS = 1',
     'JOB_RELEASES = 1',
     'JOB_RELEASE_DELAY = 120',
@@ -984,13 +1020,14 @@ run_biodiversity <- function(cluster_nr_downscaling) {
     config <- list(PROJECT,DATE_LABEL,scenario_mapping,cluster_nr_downscaling, COMPUTE_BII, COMPUTE_cSAR)
 
     saveRDS(config,path(CD,WD_BIODIVERSITY,"Input","config.RData"))
-
+    saveRDS(config,path(CD,WD_BIODIVERSITY,"Input",str_glue("config_{PROJECT}_{DATE_LABEL}.RData")))
+    fwrite(scenario_mapping,path(CD,WD_BIODIVERSITY,"Input",str_glue("scenario_mapping_{PROJECT}_{DATE_LABEL}.csv")))
      config_template <- c(
       'LABEL = "{PROJECT}"',
       'JOBS = {scen_string}',
       'HOST_REGEXP = "^limpopo[567]"',
       'REQUIREMENTS = c("R")',
-      'REQUEST_MEMORY = 10000',
+      'REQUEST_MEMORY = 5000',
       'BUNDLE_EXCLUDE_FILES = c("**/Output/*.*","Output/*.*")',
       'BUNDLE_ADDITIONAL_FILES = ',
       '{add_files}',
@@ -1053,6 +1090,7 @@ run_biodiversity <- function(cluster_nr_downscaling) {
     } else {
       cons_out_csar <- NULL
     }
+
 
 
     # Create output file
