@@ -52,8 +52,9 @@ datasets are excluded from the source inventory. Local files are retained.
 The three unsuffixed historical `LandRent`, `SupplyWood` and `Wood_price` CSVs
 under `G4M/Data/Default/` are byte-identical to their already tracked
 `_REGION59.csv` templates. `run_g4m()` copies the selected REGION37/59 templates
-to these names before execution. They remain locally modified but need no
-duplicate commit. The generic settings file is likewise populated from the
+to these names before execution. At the user's explicit request, they are
+committed as input snapshots on G4M `Branch_ScenarioMIP7` only; they are no
+longer deferred on that release branch. The generic settings file is likewise populated from the
 resolution-specific settings; both templates now carry the requested SSP default.
 
 `LandRent` and `Wood_price` change from 37 to 59 records; `SupplyWood` changes
